@@ -121,6 +121,8 @@ python3 -m pip install -e .
 '2 days, 1 hour, 33 seconds and 123 milliseconds'
 >>> humanize.precisedelta(delta, suppress=["days"], format="%0.4f")
 '49 hours and 33.1230 seconds'
+>>> humanize.precisedelta(dt.timedelta(hours=2, minutes=30), abbreviate=True)
+'2h 30m'
 ```
 
 #### Smaller units
@@ -177,6 +179,8 @@ If seconds are too large, set `minimum_unit` to milliseconds or microseconds:
 '3/10'
 >>> humanize.fractional(0.333)
 '333/1000'
+>>> humanize.fractional(0.333, 10)
+'1/3'
 >>> humanize.fractional(1)
 '1'
 ```
@@ -197,6 +201,18 @@ If seconds are too large, set `minimum_unit` to milliseconds or microseconds:
 '1.0 x 10⁰'
 >>> humanize.scientific(1**10, precision=0)
 '1 x 10⁰'
+```
+
+### Percentages
+
+```pycon
+>>> import humanize
+>>> humanize.percentage(0.25)
+'25%'
+>>> humanize.percentage(0.1234, 1)
+'12.3%'
+>>> humanize.percentage(1.5)
+'150%'
 ```
 
 ## Localization

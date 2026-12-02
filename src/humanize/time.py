@@ -478,6 +478,7 @@ def precisedelta(
     minimum_unit: str = "seconds",
     suppress: Iterable[str] = (),
     format: str = "%0.2f",
+    abbreviate: bool = False,
 ) -> str:
     """Return a precise representation of a timedelta or number of seconds.
 
@@ -542,6 +543,21 @@ def precisedelta(
     >>> delta = dt.timedelta(seconds=0.1)
     >>> precisedelta(delta, minimum_unit="minutes")
     '0 minutes'
+
+    ```
+
+    Set `abbreviate` to get a compact form with short unit symbols (`y`, `mo`, `d`,
+    `h`, `m`, `s`, `ms`, `µs`) separated by spaces. The symbols are not translated:
+
+    ```pycon
+    >>> precisedelta(dt.timedelta(hours=2, minutes=30), abbreviate=True)
+    '2h 30m'
+
+    >>> precisedelta(delta, minimum_unit="microseconds", abbreviate=True)
+    '100ms'
+
+    >>> precisedelta(dt.timedelta(days=2, seconds=3633), abbreviate=True)
+    '2d 1h 33s'
 
     ```
     """
@@ -651,9 +667,26 @@ def precisedelta(
 
     import math
 
+    abbreviations = ["y", "mo", "d", "h", "m", "s", "ms", "µs"]
+
     texts: list[str] = []
-    for unit, fmt in zip(reversed(Unit), fmts):
+    for unit, fmt, abbreviation in zip(reversed(Unit), fmts, abbreviations):
         singular_txt, plural_txt, fmt_value = fmt
+        if abbreviate:
+            if fmt_value > 0 or (not texts and unit == min_unit):
+                if unit == min_unit and math.modf(fmt_value)[0] > 0:
+                    number = format % fmt_value
+                elif unit == YEARS:
+                    if math.modf(fmt_value)[0] == 0:
+                        fmt_value = int(fmt_value)
+                    number = intcomma(fmt_value)
+                else:
+                    number = "%d" % fmt_value
+                texts.append(number + abbreviation)
+            if unit == min_unit:
+                break
+            continue
+
         if fmt_value > 0 or (not texts and unit == min_unit):
             _fmt_value = 2 if 1 < fmt_value < 2 else int(fmt_value)
             fmt_txt = _ngettext(singular_txt, plural_txt, _fmt_value)
@@ -670,6 +703,9 @@ def precisedelta(
 
         if unit == min_unit:
             break
+
+    if abbreviate:
+        return " ".join(texts)
 
     if len(texts) == 1:
         return texts[0]

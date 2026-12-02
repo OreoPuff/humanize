@@ -845,6 +845,40 @@ def test_precisedelta_suppress_units(
     )
 
 
+@pytest.mark.parametrize(
+    "val, min_unit, expected",
+    [
+        (dt.timedelta(hours=2, minutes=30), "seconds", "2h 30m"),
+        (dt.timedelta(days=2, seconds=3633), "seconds", "2d 1h 33s"),
+        (dt.timedelta(seconds=1), "seconds", "1s"),
+        (dt.timedelta(seconds=0), "seconds", "0s"),
+        (dt.timedelta(seconds=0.1), "minutes", "0m"),
+        (dt.timedelta(seconds=90), "minutes", "1.50m"),
+        (dt.timedelta(seconds=3, milliseconds=250), "milliseconds", "3s 250ms"),
+        (dt.timedelta(days=800), "seconds", "2y 2mo 9d"),
+        (dt.timedelta(days=365 * 1500), "seconds", "1,500y"),
+    ],
+)
+def test_precisedelta_abbreviate(
+    val: dt.timedelta, min_unit: str, expected: str
+) -> None:
+    assert humanize.precisedelta(val, minimum_unit=min_unit, abbreviate=True) == (
+        expected
+    )
+
+
+def test_precisedelta_abbreviate_suppress() -> None:
+    delta = dt.timedelta(days=2, seconds=3633)
+    assert (
+        humanize.precisedelta(delta, suppress=["days"], abbreviate=True) == "49h 33s"
+    )
+
+
+def test_precisedelta_abbreviate_default_is_off() -> None:
+    delta = dt.timedelta(hours=2, minutes=30)
+    assert humanize.precisedelta(delta) == "2 hours and 30 minutes"
+
+
 def test_precisedelta_bogus_call() -> None:
     assert humanize.precisedelta(None) == "None"
 

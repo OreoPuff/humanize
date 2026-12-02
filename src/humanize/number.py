@@ -141,7 +141,9 @@ def ordinal(value: NumberOrString, gender: str = "male") -> str:
     return f"{value}{P_(*_ORDINAL_SUFFIXES[gender][digit])}"
 
 
-def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:
+def intcomma(
+    value: NumberOrString, ndigits: int | None = None, sep: str | None = None
+) -> str:
     """Converts an integer to a string containing commas every three digits.
 
     For example, 3000 becomes "3,000" and 45000 becomes "45,000". To maintain some
@@ -165,23 +167,32 @@ def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:
         '14,308.4'
         >>> intcomma(None)
         'None'
+        >>> intcomma(1_234_567, sep="_")
+        '1_234_567'
+        >>> intcomma(1_234_567.25, sep=" ")
+        '1 234 567.25'
 
         ```
 
     Args:
         value (int, float, str): Integer or float to convert.
         ndigits (int, None): Digits of precision for rounding after the decimal point.
+        sep (str, None): Thousands separator to use. Defaults to the separator of the
+            active locale (a comma if none is active).
 
     Returns:
-        str: String containing commas every three digits.
+        str: String containing a separator every three digits.
     """
     import math
 
-    thousands_sep = thousands_separator()
+    locale_thousands_sep = thousands_separator()
+    thousands_sep = locale_thousands_sep if sep is None else sep
     decimal_sep = decimal_separator()
     try:
         if isinstance(value, str):
-            value = value.replace(thousands_sep, "").replace(decimal_sep, ".")
+            # Input strings are parsed using the locale's separators; `sep` only
+            # affects the output.
+            value = value.replace(locale_thousands_sep, "").replace(decimal_sep, ".")
             if not math.isfinite(float(value)):
                 return _format_not_finite(float(value))
             if "." in value:
@@ -200,7 +211,7 @@ def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:
     else:
         result = f"{value:,}"
     if thousands_sep != "," or decimal_sep != ".":
-        result = result.translate(str.maketrans(",.", thousands_sep + decimal_sep))
+        result = result.translate({ord(","): thousands_sep, ord("."): decimal_sep})
     return result
 
 
@@ -340,7 +351,7 @@ def apnumber(value: NumberOrString) -> str:
     return _(_APNUMBER_WORDS[value])
 
 
-def fractional(value: NumberOrString) -> str:
+def fractional(value: NumberOrString, max_denominator: int = 1000) -> str:
     """Convert to fractional number.
 
     There will be some cases where one might not want to show ugly decimal places for
@@ -370,14 +381,25 @@ def fractional(value: NumberOrString) -> str:
         'ten'
         >>> fractional(None)
         'None'
+        >>> fractional(0.333)
+        '333/1000'
+        >>> fractional(0.333, 10)
+        '1/3'
+        >>> fractional(3.14159, 100)
+        '3 14/99'
 
         ```
 
     Args:
         value (int, float, str): Integer to convert.
+        max_denominator (int): Largest denominator allowed in the fraction. Lower
+            values give simpler but less precise fractions. Must be at least 1.
 
     Returns:
         str: Fractional number as a string.
+
+    Raises:
+        ValueError: If `max_denominator` is less than 1.
     """
     import math
 
@@ -390,7 +412,7 @@ def fractional(value: NumberOrString) -> str:
     from fractions import Fraction
 
     whole_number = int(number)
-    frac = Fraction(number - whole_number).limit_denominator(1000)
+    frac = Fraction(number - whole_number).limit_denominator(max_denominator)
     numerator = frac.numerator
     denominator = frac.denominator
     if denominator == 1:
@@ -456,6 +478,61 @@ def scientific(value: NumberOrString, precision: int = 2) -> str:
     # Normalise exponent: int() strips the "+" sign and leading zeros,
     # while preserving "-" and a single "0" for 10⁰.
     return part1 + " x 10" + str(int(part2)).translate(_SUPERSCRIPT_TRANS)
+
+
+def percentage(value: NumberOrString, ndigits: int = 0) -> str:
+    """Converts a fraction to a percentage string.
+
+    The input is a ratio, so 0.25 becomes "25%" and 1 becomes "100%". The active
+    locale's decimal separator is used.
+
+    Examples:
+        ```pycon
+        >>> percentage(0.25)
+        '25%'
+        >>> percentage(1)
+        '100%'
+        >>> percentage(0.1234, 1)
+        '12.3%'
+        >>> percentage(0.1234, 2)
+        '12.34%'
+        >>> percentage(1.5)
+        '150%'
+        >>> percentage(-0.05)
+        '-5%'
+        >>> percentage("0.5")
+        '50%'
+        >>> percentage("foo")
+        'foo'
+        >>> percentage(None)
+        'None'
+
+        ```
+
+    Args:
+        value (int, float, str): Fraction to convert, where 1 means 100%.
+        ndigits (int): Digits of precision after the decimal point.
+
+    Returns:
+        str: The percentage, followed by a percent sign.
+    """
+    import math
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if not math.isfinite(number):
+        return _format_not_finite(number)
+
+    result = f"{number * 100:.{int(ndigits)}f}"
+    # Avoid "-0%" when a small negative value rounds to zero.
+    if result.startswith("-") and float(result) == 0:
+        result = result[1:]
+    decimal_sep = decimal_separator()
+    if decimal_sep != ".":
+        result = result.replace(".", decimal_sep)
+    return result + "%"
 
 
 def clamp(

@@ -83,6 +83,32 @@ def test_intcomma(
     assert humanize.intcomma(*test_args) == expected
 
 
+@pytest.mark.parametrize(
+    "test_args, test_kwargs, expected",
+    [
+        ([1_234_567], {"sep": "_"}, "1_234_567"),
+        ([1_234_567.25], {"sep": " "}, "1 234 567.25"),
+        ([1_234_567.25], {"sep": "."}, "1.234.567.25"),
+        ([-1_234_567], {"sep": "_"}, "-1_234_567"),
+        ([1_234_567], {"sep": ""}, "1234567"),
+        ([1_234_567], {"sep": ", "}, "1, 234, 567"),
+        ([1_234_567], {"sep": ","}, "1,234,567"),
+        ([1_234_567], {"sep": None}, "1,234,567"),
+        (["1234567.1234567"], {"sep": "_"}, "1_234_567.1234567"),
+        (["1,234,567"], {"sep": "_"}, "1_234_567"),
+        (["1234.5"], {"sep": "."}, "1.234.5"),
+        ([1234.5454545, 2], {"sep": " "}, "1 234.55"),
+        ([999], {"sep": "_"}, "999"),
+        ([None], {"sep": "_"}, "None"),
+        ([math.nan], {"sep": "_"}, "NaN"),
+    ],
+)
+def test_intcomma_sep(
+    test_args: list[typing.Any], test_kwargs: dict[str, typing.Any], expected: str
+) -> None:
+    assert humanize.intcomma(*test_args, **test_kwargs) == expected
+
+
 @pytest.mark.parametrize("sign", [1, -1])
 def test_intcomma_large_integer(sign: int) -> None:
     value = sign * (10**400 + 123)
@@ -249,6 +275,27 @@ def test_fractional(test_input: float | str, expected: str) -> None:
 @pytest.mark.parametrize(
     "test_args, expected",
     [
+        ([0.333, 10], "1/3"),
+        ([0.333, 1000], "333/1000"),
+        ([3.14159, 100], "3 14/99"),
+        ([-1.3, 10], "-1 3/10"),
+        ([0.7, 1], "1"),
+        (["foo", 10], "foo"),
+        ([None, 10], "None"),
+    ],
+)
+def test_fractional_max_denominator(test_args: list[typing.Any], expected: str) -> None:
+    assert humanize.fractional(*test_args) == expected
+
+
+def test_fractional_invalid_max_denominator() -> None:
+    with pytest.raises(ValueError, match="max_denominator"):
+        humanize.fractional(0.5, 0)
+
+
+@pytest.mark.parametrize(
+    "test_args, expected",
+    [
         ([1000], "1.00 x 10³"),
         ([-1000], "-1.00 x 10³"),
         ([5.5], "5.50 x 10⁰"),
@@ -377,3 +424,29 @@ def test_clamp(test_args: list[typing.Any], expected: str) -> None:
 )
 def test_metric(test_args: list[typing.Any], expected: str) -> None:
     assert humanize.metric(*test_args) == expected
+
+
+@pytest.mark.parametrize(
+    "test_args, expected",
+    [
+        ([0], "0%"),
+        ([0.25], "25%"),
+        ([1], "100%"),
+        ([1.5], "150%"),
+        ([-0.05], "-5%"),
+        ([0.1234, 1], "12.3%"),
+        ([0.1234, 2], "12.34%"),
+        ([0.5, 2], "50.00%"),
+        ([0.126], "13%"),
+        ([-0.001], "0%"),
+        (["0.5"], "50%"),
+        (["foo"], "foo"),
+        ([None], "None"),
+        ([math.nan], "NaN"),
+        ([math.inf], "+Inf"),
+        ([-math.inf], "-Inf"),
+    ],
+    ids=str,
+)
+def test_percentage(test_args: list[typing.Any], expected: str) -> None:
+    assert humanize.percentage(*test_args) == expected

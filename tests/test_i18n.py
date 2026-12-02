@@ -145,6 +145,10 @@ def test_intcomma() -> None:
         assert humanize.intcomma("1234567,89") == "1.234.567,89"
         assert humanize.intcomma("1.234.567,89") == "1.234.567,89"
         assert humanize.intcomma("1.234.567,8") == "1.234.567,8"
+        # `sep` overrides only the thousands separator; the decimal one is kept
+        assert humanize.intcomma(number, sep="_") == "10_000_000"
+        assert humanize.intcomma(1_234_567.89, sep=" ") == "1 234 567,89"
+        assert humanize.intcomma("1.234.567,89", sep="_") == "1_234_567,89"
 
         humanize.i18n.activate("fr_FR")
         assert humanize.intcomma(number) == "10 000 000"
@@ -166,6 +170,22 @@ def test_intcomma() -> None:
     finally:
         humanize.i18n.deactivate()
         assert humanize.intcomma(number) == "10,000,000"
+
+
+def test_percentage() -> None:
+    assert humanize.percentage(0.1234, 1) == "12.3%"
+
+    try:
+        humanize.i18n.activate("de_DE")
+        assert humanize.percentage(0.1234, 1) == "12,3%"
+        assert humanize.percentage(0.25) == "25%"
+
+    except FileNotFoundError:
+        pytest.skip("Generate .mo with tox -e compile-translations")
+
+    finally:
+        humanize.i18n.deactivate()
+        assert humanize.percentage(0.1234, 1) == "12.3%"
 
 
 def test_naturaldelta() -> None:
