@@ -20,6 +20,7 @@ nav:
   - Number: number.md
   - Time: time.md
   - Filesize: filesize.md
+  - Ranges: ranges.md
   - Lists: lists.md
   - Internationalisation: i18n.md
 

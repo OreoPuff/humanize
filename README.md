@@ -239,6 +239,18 @@ FileNotFoundError: [Errno 2] No translation file found for domain: 'humanize'
 <gettext.GNUTranslations instance ...>
 ```
 
+To switch locale only for a block of code, use the `temporary_locale` context
+manager. It restores the previous locale on exit (even after an exception), can be
+nested, and only affects the current thread:
+
+```pycon
+>>> with humanize.i18n.temporary_locale("tr_TR"):
+...     humanize.intcomma(1_234_567)
+'1.234.567'
+>>> humanize.intcomma(1_234_567)
+'1,234,567'
+```
+
 <!-- usage-end -->
 
 How to add new phrases to existing locale files:

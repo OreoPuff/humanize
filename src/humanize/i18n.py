@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import gettext as gettext_module
+from contextlib import contextmanager
 from threading import local
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     import os
     import pathlib
+    from collections.abc import Iterator
 
-__all__ = ["activate", "deactivate", "decimal_separator", "thousands_separator"]
+__all__ = [
+    "activate",
+    "deactivate",
+    "decimal_separator",
+    "temporary_locale",
+    "thousands_separator",
+]
 
 _TRANSLATIONS: dict[str | None, gettext_module.NullTranslations] = {
     None: gettext_module.NullTranslations()
@@ -98,6 +106,69 @@ def activate(
 def deactivate() -> None:
     """Deactivate internationalisation for the calling thread."""
     _CURRENT.locale = None
+
+
+_UNSET = object()
+
+
+def _save_state() -> object:
+    """Capture the calling thread's localisation state."""
+    return getattr(_CURRENT, "locale", _UNSET)
+
+
+def _restore_state(state: object) -> None:
+    """Restore a state captured with ``_save_state()`` for the calling thread."""
+    if state is _UNSET:
+        # No locale had ever been set in this thread: return to pristine default.
+        if hasattr(_CURRENT, "locale"):
+            del _CURRENT.locale
+    else:
+        _CURRENT.locale = state
+
+
+@contextmanager
+def temporary_locale(
+    locale: str | None, *, path: str | os.PathLike[str] | None = None
+) -> Iterator[gettext_module.NullTranslations]:
+    """Temporarily activate a locale for the calling thread.
+
+    Uses ``activate()`` on entry and restores the exact previous localisation
+    state on exit, even if an exception is raised inside the block. Contexts
+    can be nested; each one restores its immediate parent's state. Other
+    threads are not affected.
+
+    Example:
+        ```pycon
+        >>> import humanize
+        >>> with humanize.i18n.temporary_locale(None):
+        ...     humanize.intcomma(1234567)
+        '1,234,567'
+
+        ```
+
+    Args:
+        locale (str | None): Language name, e.g. `fr_FR`. If `None`, temporarily
+            uses no translation.
+        path (str | pathlib.Path): Path to search for locales, as for
+            ``activate()``.
+
+    Yields:
+        gettext.NullTranslations: Translation object for the selected locale.
+
+    Raises:
+        FileNotFoundError: If the locale cannot be activated. The previous
+            state is kept.
+    """
+    previous = _save_state()
+    try:
+        translation = activate(locale, path)
+    except BaseException:
+        _restore_state(previous)
+        raise
+    try:
+        yield translation
+    finally:
+        _restore_state(previous)
 
 
 def _gettext(message: str) -> str:
